@@ -50,8 +50,15 @@ swift::rewriting::lookupConcreteNestedType(
       decl, DeclNameRef(name), decl->getLoc(),
       {NLFlags::QualifiedDefault, NLFlags::OnlyTypes, NLFlags::ProtocolMembers},
       foundMembers);
-  for (auto member : foundMembers)
-    concreteDecls.push_back(cast<TypeDecl>(member));
+  for (auto member : foundMembers) {
+    auto *typeDecl = cast<TypeDecl>(member);
+
+    if (auto *genericDecl = dyn_cast<GenericTypeDecl>(typeDecl))
+      if (genericDecl->isGenericOrUnboundTypeAlias())
+        continue;
+
+    concreteDecls.push_back(typeDecl);
+  }
 }
 
 TypeDecl *
