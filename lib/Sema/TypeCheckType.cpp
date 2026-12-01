@@ -2796,14 +2796,21 @@ static bool validateAutoClosureAttributeUse(DiagnosticEngine &Diags,
                                             Type type,
                                             TypeResolutionOptions options) {
   if (!TR || TR->isInvalid())
-    return false;
+    return true;
 
-  // If is a parameter declaration marked as @autoclosure.
+  // Check if is a parameter declaration marked as @autoclosure.
   if (options.is(TypeResolverContext::FunctionInput)) {
-    if (auto *ATR = dyn_cast<AttributedTypeRepr>(TR)) {
+    auto *nestedTR = TR;
+
+    if (auto *STR = dyn_cast<SpecifierTypeRepr>(nestedTR))
+      nestedTR = STR->getBase();
+
+    while (auto *ATR = dyn_cast<AttributedTypeRepr>(nestedTR)) {
       const auto attrLoc = ATR->getAttrLoc(TypeAttrKind::Autoclosure);
       if (attrLoc.isValid())
         return validateAutoClosureAttr(Diags, attrLoc, type);
+
+      nestedTR = ATR->getTypeRepr();
     }
   }
 
@@ -2901,7 +2908,7 @@ static Type evaluateTypeResolution(const TypeResolution *resolution,
   if (result->hasError()) {
     if (!options.contains(TypeResolutionFlags::SilenceDiagnostics))
       TyR->setInvalid();
-    return result;
+    return ErrorType::get(ctx);
   }
 
   auto loc = TyR->getLoc();
